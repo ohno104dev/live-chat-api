@@ -1,22 +1,24 @@
 package main
 
 import (
-	"github.com/gin-gonic/gin"
+	"flag"
+	"fmt"
+
+	"github.com/ohno104dev/livechat-api/internal/config"
+	"github.com/ohno104dev/livechat-api/internal/redis"
 )
 
 func main() {
-	engine := gin.Default()
+	mode := flag.String("mode", "dev", "run mode")
+	flag.Parse()
 
-	{
-		g1 := engine.Group("/v1")
-		g1.POST("/join", join)
-		g1.POST("/send")
+	cfg, err := config.NewConfig(mode)
+	if err != nil {
+		panic(err)
 	}
 
-	if err := engine.Run("127.0.0.1:5678"); err != nil {
+	fmt.Println(cfg)
 
-	}
-}
-
-func join(gin.HandlerFunc) (ctx *gin.Context) {
+	redisService := redis.NewRedisService(&cfg.Redis)
+	defer redisService.Close()
 }
