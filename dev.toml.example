@@ -8,6 +8,7 @@ password = ""
 
 [consul]
 url = ""
+token = ""
 
 [gateway]
 service_name = ""

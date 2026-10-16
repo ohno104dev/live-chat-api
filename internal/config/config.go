@@ -20,7 +20,8 @@ type RedisConfig struct {
 }
 
 type ConsulConfig struct {
-	Url string
+	Url   string
+	Token string
 }
 
 type GatewayConfig struct {
