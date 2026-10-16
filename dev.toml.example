@@ -1,0 +1,13 @@
+port = ""
+ws_secret = ""
+
+[redis]
+urls = []
+	
+password = ""
+
+[consul]
+url = ""
+
+[gateway]
+service_name = ""
