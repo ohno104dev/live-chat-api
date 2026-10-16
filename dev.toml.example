@@ -1,5 +1,6 @@
 port = ""
 ws_secret = ""
+room_id = ""
 
 [redis]
 urls = []
