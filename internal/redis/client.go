@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	fixRoomID      = "lobby"
+	// fixRoomID      = "lobby"
 	messageChannel = "live-chat-channel"
 	recentLimit    = 20
 )
@@ -23,9 +23,11 @@ type ConnectionRecord struct {
 }
 
 type MessagePayload struct {
-	UserName  string `json:"user_name"`
-	Content   string `json:"content"`
-	Timestamp uint64 `json:"timestamp"`
+	UserID    string
+	UserName  string
+	RoomID    string
+	Content   string
+	Timestamp uint64
 }
 
 type RedisService struct {
@@ -93,10 +95,11 @@ func (s *RedisService) GetConnectionRecord(ctx context.Context, userID string) (
 func (s *RedisService) IsConnectionInRoom(
 	ctx context.Context,
 	userID string,
+	roomID string,
 ) (bool, error) {
 	key := s.connectionRoomsKey(userID)
 
-	exists, err := s.client.SIsMember(ctx, key, fixRoomID).Result()
+	exists, err := s.client.SIsMember(ctx, key, roomID).Result()
 	if err != nil {
 		return false, fmt.Errorf("check room membership error: %w", err)
 	}
@@ -110,7 +113,7 @@ func (s *RedisService) PublishMessage(ctx context.Context, payload *MessagePaylo
 		return fmt.Errorf("marshal message error: %w", err)
 	}
 
-	if err := s.updateRoomRecentMessage(ctx, fixRoomID, &data); err != nil {
+	if err := s.updateRoomRecentMessage(ctx, payload.RoomID, &data); err != nil {
 		return err
 	}
 
