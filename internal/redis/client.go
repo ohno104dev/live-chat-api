@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ohno104dev/livechat-api/internal/config"
 	"github.com/redis/go-redis/v9"
@@ -34,15 +35,25 @@ type RedisService struct {
 	client *redis.ClusterClient
 }
 
-func NewRedisService(cfg *config.RedisConfig) *RedisService {
+func NewRedisService(cfg *config.RedisConfig) (*RedisService, error) {
 	client := redis.NewClusterClient(&redis.ClusterOptions{
-		Addrs:    cfg.Urls,
+		Addrs:    cfg.URLs,
 		Password: cfg.Password,
 	})
 
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := client.Ping(ctx).Err(); err != nil {
+		pingErr := fmt.Errorf("connect Redis: %w", err)
+		if closeErr := client.Close(); closeErr != nil {
+			return nil, errors.Join(pingErr, fmt.Errorf("close Redis after failed initialization: %w", closeErr))
+		}
+		return nil, pingErr
+	}
+
 	return &RedisService{
 		client: client,
-	}
+	}, nil
 }
 
 func (s *RedisService) Close() error {
@@ -51,6 +62,10 @@ func (s *RedisService) Close() error {
 
 func (s *RedisService) Ping(ctx context.Context) error {
 	return s.client.Ping(ctx).Err()
+}
+
+func (s *RedisService) usernameKey(userName string) string {
+	return fmt.Sprintf("username:%s", userName)
 }
 
 func (s *RedisService) connectionGatewayKey(userID string) string {
@@ -67,6 +82,17 @@ func (s *RedisService) roomRecentMessageKey(roomID string) string {
 
 func (s *RedisService) messageChannel() string {
 	return messageChannel
+}
+
+func (s *RedisService) IsUsernameTaken(ctx context.Context, userName string) (bool, error) {
+	key := s.usernameKey(userName)
+
+	count, err := s.client.Exists(ctx, key).Result()
+	if err != nil {
+		return false, fmt.Errorf("check username error: %w", err)
+	}
+
+	return count > 0, nil
 }
 
 func (s *RedisService) GetConnectionRecord(ctx context.Context, userID string) (*ConnectionRecord, error) {

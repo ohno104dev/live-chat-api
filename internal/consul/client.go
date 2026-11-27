@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"strconv"
 	"time"
@@ -13,19 +14,26 @@ import (
 )
 
 type ConsulService struct {
-	client *api.Client
+	client     *api.Client
+	httpClient *http.Client
 }
 
 func NewConsulService(cfg *config.ConsulConfig) (*ConsulService, error) {
-	c, err := api.NewClient(&api.Config{
-		Address: cfg.Url,
+	clientConfig := &api.Config{
+		Address: cfg.URL,
 		Token:   cfg.Token,
-	})
+	}
+	c, err := api.NewClient(clientConfig)
 	if err != nil {
 		return nil, err
 	}
 
-	return &ConsulService{c}, nil
+	return &ConsulService{client: c, httpClient: clientConfig.HttpClient}, nil
+}
+
+// CloseIdleConnections releases idle HTTP connections after requests have completed.
+func (s *ConsulService) CloseIdleConnections() {
+	s.httpClient.CloseIdleConnections()
 }
 
 func (s *ConsulService) GetServiceNodes(ctx context.Context, service string) ([]*api.ServiceEntry, error) {

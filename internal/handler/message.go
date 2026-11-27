@@ -9,14 +9,20 @@ import (
 	"github.com/ohno104dev/livechat-api/internal/consul"
 	"github.com/ohno104dev/livechat-api/internal/gateway"
 	"github.com/ohno104dev/livechat-api/internal/redis"
-	"github.com/ohno104dev/livechat-api/internal/token"
 )
 
 type MessageHandler struct {
 	redisService   *redis.RedisService
 	consulService  *consul.ConsulService
 	gatewayService *gateway.GatewayService
-	tokenService   *token.TokenService
+}
+
+func NewMessageHandler(redisService *redis.RedisService, consulService *consul.ConsulService, gatewayService *gateway.GatewayService) *MessageHandler {
+	return &MessageHandler{
+		redisService:   redisService,
+		consulService:  consulService,
+		gatewayService: gatewayService,
+	}
 }
 
 type MessageRequest struct {
@@ -53,26 +59,29 @@ func (h *MessageHandler) Message(c *gin.Context) {
 		return
 	}
 
-	if record != nil {
-		gatewayURL, err := h.consulService.GetServiceURL(
-			ctx,
-			record.Node,
-			h.gatewayService.ServiceName,
-			record.ServiceID,
-		)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, ErrorResponse{
-				Error: err.Error(),
-			})
-			return
-		}
+	if record == nil {
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "未建立連線"})
+		return
+	}
 
-		if gatewayURL == "" {
-			c.JSON(http.StatusConflict, ErrorResponse{
-				Error: "未建立連線",
-			})
-			return
-		}
+	gatewayURL, err := h.consulService.GetServiceURL(
+		ctx,
+		record.Node,
+		h.gatewayService.ServiceName,
+		record.ServiceID,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{
+			Error: err.Error(),
+		})
+		return
+	}
+
+	if gatewayURL == "" {
+		c.JSON(http.StatusConflict, ErrorResponse{
+			Error: "未建立連線",
+		})
+		return
 	}
 
 	inRoom, err := h.redisService.IsConnectionInRoom(

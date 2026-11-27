@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -25,9 +26,15 @@ func NewGatewayService(serviceName string) *GatewayService {
 	return &GatewayService{
 		ServiceName: serviceName,
 		client: &http.Client{
-			Timeout: 5 * time.Second,
+			Transport: http.DefaultTransport.(*http.Transport).Clone(),
+			Timeout:   5 * time.Second,
 		},
 	}
+}
+
+// CloseIdleConnections releases idle HTTP connections after requests have completed.
+func (s *GatewayService) CloseIdleConnections() {
+	s.client.CloseIdleConnections()
 }
 
 func (s *GatewayService) RequestGatewayRoomUpdate(
@@ -36,7 +43,10 @@ func (s *GatewayService) RequestGatewayRoomUpdate(
 	userID string,
 	roomID string,
 ) error {
-	endpoint := gatewayURL + gatewayUpdatePath
+	endpoint, err := url.JoinPath(gatewayURL, gatewayUpdatePath)
+	if err != nil {
+		return fmt.Errorf("create gateway update URL: %w", err)
+	}
 
 	payload := UpdateRoomRequest{
 		UserID: userID,

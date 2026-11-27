@@ -1,10 +1,10 @@
 port = ""
 ws_secret = ""
 room_id = ""
+proxy = []
 
 [redis]
 urls = []
-	
 password = ""
 
 [consul]
